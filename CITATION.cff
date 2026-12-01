@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the article below."
+title: "bhotekoshi-fpm: meshfree two-phase shallow-water and nested 3D Finite Pointset Method for debris floods"
+authors:
+  - family-names: Tiwari
+    given-names: Sudarshan
+    affiliation: "Department of Mathematics, RPTU Kaiserslautern-Landau"
+  - family-names: Klar
+    given-names: Axel
+    affiliation: "Department of Mathematics, RPTU Kaiserslautern-Landau"
+license: MIT
+version: "1.0.0"
+date-released: "2026-11-25"
+# doi: 10.5281/zenodo.XXXXXXX        # add after the first Zenodo release
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Tiwari
+      given-names: Sudarshan
+    - family-names: Klar
+      given-names: Axel
+  title: "A meshfree two-phase shallow-water and nested three-dimensional Finite Pointset Method for Himalayan debris floods: application to the 26 August 2026 Bhote Koshi event"
+  journal: "Computers & Fluids"
+  year: 2026
+  status: submitted
