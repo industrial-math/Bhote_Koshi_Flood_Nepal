@@ -1,0 +1,155 @@
+\begin{thebibliography}{10}
+\expandafter\ifx\csname url\endcsname\relax
+  \def\url#1{\texttt{#1}}\fi
+\expandafter\ifx\csname urlprefix\endcsname\relax\def\urlprefix{URL }\fi
+\expandafter\ifx\csname href\endcsname\relax
+  \def\href#1#2{#2} \def\path#1{#1}\fi
+
+\bibitem{Shugar2021}
+D.~H. Shugar, et~al., A massive rock and ice avalanche caused the 2021 disaster
+  at {C}hamoli, {I}ndian {H}imalaya, Science 373 (2021) 300--306.
+
+\bibitem{YAE2026}
+{Kathmandu University, Youth Alliance for Environment, Himalayan Cryosphere,
+  Climate and Disaster Research Center, Society for Conservation Biology},
+  Bhotekoshi--{T}rishuli catastrophic flood: Rapid situation analysis report,
+  Tech. rep. (Aug. 2026).
+
+\bibitem{NDRRMA2026}
+{NDRRMA}, Rasuwa--{B}hotekoshi flood: Search, rescue and relief response
+  situation report, Tech. rep., National Disaster Risk Reduction and Management
+  Authority, Nepal (2026).
+
+\bibitem{EMSR927}
+{Copernicus Emergency Management Service}, Rapid mapping activation {EMSR927}:
+  Flood in {N}epal, \url{https://mapping.emergency.copernicus.eu/} (2026).
+
+\bibitem{SavageHutter1989}
+S.~B. Savage, K.~Hutter, The motion of a finite mass of granular material down
+  a rough incline, Journal of Fluid Mechanics 199 (1989) 177--215.
+
+\bibitem{Voellmy1955}
+A.~Voellmy, {\"U}ber die {Z}erst{\"o}rungskraft von {L}awinen, Schweizerische
+  Bauzeitung 73 (1955).
+
+\bibitem{Christen2010}
+M.~Christen, J.~Kowalski, P.~Bartelt, {RAMMS}: Numerical simulation of dense
+  snow avalanches in three-dimensional terrain, Cold Regions Science and
+  Technology 63 (2010) 1--14.
+
+\bibitem{PitmanLe2005}
+E.~B. Pitman, L.~Le, A two-fluid model for avalanche and debris flows,
+  Philosophical Transactions of the Royal Society A 363 (2005) 1573--1601.
+
+\bibitem{Pudasaini2012}
+S.~P. Pudasaini, A general two-phase debris flow model, Journal of Geophysical
+  Research: Earth Surface 117 (2012) F03010.
+
+\bibitem{PudasainiMergili2019}
+S.~P. Pudasaini, M.~Mergili, A multi-phase mass flow model, Journal of
+  Geophysical Research: Earth Surface 124 (2019) 2920--2942.
+
+\bibitem{Mergili2017}
+M.~Mergili, J.-T. Fischer, J.~Krenn, S.~P. Pudasaini, r.avaflow v1, an advanced
+  open-source computational framework for the propagation and interaction of
+  two-phase mass flows, Geoscientific Model Development 10 (2017) 553--569.
+
+\bibitem{IversonGeorge2014}
+R.~M. Iverson, D.~L. George, A depth-averaged debris-flow model that includes
+  the effects of evolving dilatancy. {I}. {P}hysical basis, Proceedings of the
+  Royal Society A 470 (2014) 20130819.
+
+\bibitem{OBrienJulien1988}
+J.~S. O'Brien, P.~Y. Julien, Laboratory analysis of mudflow properties, Journal
+  of Hydraulic Engineering 114~(8) (1988) 877--887.
+
+\bibitem{OBrien1993}
+J.~S. O'Brien, P.~Y. Julien, W.~T. Fullerton, Two-dimensional water flood and
+  mudflow simulation, Journal of Hydraulic Engineering 119~(2) (1993) 244--261.
+
+\bibitem{LohnerAntil2026}
+R.~L{\"o}hner, H.~Antil, Three-dimensional simulation of flood propagation at
+  {S}yabrubesi, {N}epal, arXiv:2609.38351 (2026).
+
+\bibitem{Kuhnert1999}
+J.~Kuhnert, General smoothed particle hydrodynamics, Ph.D. thesis, University
+  of Kaiserslautern (1999).
+
+\bibitem{TiwariKuhnert2003}
+S.~Tiwari, J.~Kuhnert, Finite pointset method based on the projection method
+  for simulations of the incompressible {N}avier--{S}tokes equations, in:
+  M.~Griebel, M.~A. Schweitzer (Eds.), Meshfree Methods for Partial
+  Differential Equations, Vol.~26 of Lecture Notes in Computational Science and
+  Engineering, Springer, Berlin, 2003, pp. 373--387.
+
+\bibitem{TiwariKuhnert2007}
+S.~Tiwari, J.~Kuhnert, Modeling of two-phase flows with surface tension by
+  finite pointset method ({FPM}), Journal of Computational and Applied
+  Mathematics 203 (2007) 376--386.
+
+\bibitem{LiszkaOrkisz1980}
+T.~Liszka, J.~Orkisz, The finite difference method at arbitrary irregular grids
+  and its application in applied mechanics, Computers \& Structures 11 (1980)
+  83--95.
+
+\bibitem{RichardsonZaki1954}
+J.~F. Richardson, W.~N. Zaki, Sedimentation and fluidisation: Part {I},
+  Transactions of the Institution of Chemical Engineers 32 (1954) 35--53.
+
+\bibitem{Smagorinsky1963}
+J.~Smagorinsky, General circulation experiments with the primitive equations.
+  {I}. {T}he basic experiment, Monthly Weather Review 91 (1963) 99--164.
+
+\bibitem{Papanastasiou1987}
+T.~C. Papanastasiou, Flows of materials with yield, Journal of Rheology 31
+  (1987) 385--404.
+
+\bibitem{Chorin1968}
+A.~J. Chorin, Numerical solution of the {N}avier--{S}tokes equations,
+  Mathematics of Computation 22 (1968) 745--762.
+
+\bibitem{Marrone2010}
+S.~Marrone, A.~Colagrossi, D.~L. Touz{\'e}, G.~Graziani, Fast free-surface
+  detection and level-set function definition in {SPH} solvers, Journal of
+  Computational Physics 229 (2010) 3652--3663.
+
+\bibitem{Lind2012}
+S.~J. Lind, R.~Xu, P.~K. Stansby, B.~D. Rogers, Incompressible smoothed
+  particle hydrodynamics for free-surface flows: A generalised diffusion-based
+  algorithm for stability and validations for impulsive flows and propagating
+  waves, Journal of Computational Physics 231 (2012) 1499--1523.
+
+\bibitem{Ritter1892}
+A.~Ritter, Die {F}ortpflanzung der {W}asserwellen, Zeitschrift des Vereines
+  Deutscher Ingenieure 36 (1892) 947--954.
+
+\bibitem{Vacondio2012}
+R.~Vacondio, B.~D. Rogers, P.~K. Stansby, P.~Mignosa, {SPH} modeling of shallow
+  flow with open boundaries for practical flood simulation, Journal of
+  Hydraulic Engineering 138 (2012) 530--541.
+
+\bibitem{Geopera2026}
+{Geopera}, Bhote {K}oshi flood 2026: a reconstruction from open satellite data,
+  \url{https://geopera.com/blog/bhote-koshi-flood-2026-satellite-analysis}
+  (2026).
+
+\bibitem{FloodTrace2026}
+{trishuli-flood-trace}, Observed flood extent, gauge records and timeline of
+  the 26 {A}ugust 2026 {N}epal--{T}ibet debris flow,
+  \url{https://github.com/IbaadGEO/trishuli-flood-trace} (2026).
+
+\bibitem{UNOSAT2026}
+{UNITAR-UNOSAT}, Satellite detected mudflow/rockflow extent, {R}asuwa
+  {D}istrict, {N}epal, 26--28 {A}ugust 2026 ({FL20260826NPL}), United Nations
+  Satellite Centre (2026).
+
+\bibitem{HMA_DEM}
+D.~Shean, High mountain asia 8-meter {DEM} mosaics derived from optical
+  imagery, version 1, NASA National Snow and Ice Data Center DAAC,
+  doi:10.5067/KXOVQ9L172S2 (2017).
+
+\bibitem{CopDEM}
+{European Space Agency}, Copernicus global digital elevation model ({GLO-30}),
+  doi:10.5270/ESA-c5d3d65 (2021).
+
+\end{thebibliography}

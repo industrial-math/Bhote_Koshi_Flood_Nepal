@@ -1,0 +1,832 @@
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{siunitx}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\dd}{\mathrm{d}}
+% \journal{Computers \& Fluids}      % uncomment for the journal submission
+% neutral preprint: no "Preprint submitted to ..." footer on the first page
+\makeatletter
+\def\ps@pprintTitle{\let\@oddhead\@empty\let\@evenhead\@empty\def\@oddfoot{\hfil\thepage\hfil}\let\@evenfoot\@oddfoot}
+\makeatother
+
+\begin{document}
+\begin{frontmatter}
+\title{A meshfree two-phase shallow-water and nested three-dimensional Finite Pointset Method for Himalayan
+debris floods: application to the 26 August 2026 Bhote Koshi event}
+
+\author[rptu]{Sudarshan Tiwari\corref{cor1}}
+\ead{stiwari@rptu.de}
+\author[rptu]{Axel Klar}
+\ead{klar@rptu.de}
+\cortext[cor1]{Corresponding author.}
+\address[rptu]{Department of Mathematics, RPTU Kaiserslautern-Landau, Kaiserslautern, Germany}
+
+\begin{abstract}
+We present a Lagrangian meshfree framework based on the Finite Pointset Method (FPM) for debris floods in steep
+mountain valleys and apply it to the flood of 26 August 2026 in the Bhote Koshi--Trishuli valley, Nepal. A
+depth-averaged two-phase model represents solid and fluid by two point clouds with constant volumes, so that the
+mass of each phase is conserved to round-off; the phases interact through buoyancy, a terminal-velocity drag law and
+buoyancy-reduced Coulomb friction, and the fluid is either Newtonian or a viscoplastic slurry whose yield stress and
+viscosity follow the computed solid fraction. A three-dimensional incompressible FPM solver with terrain wall points
+from a digital elevation model is nested into it. A Tikhonov regularisation restricted to the second-order least-squares coefficients keeps one-sided
+stencils stable and reproduces hydrostatic pressure to machine precision. Calibrated with the observed travel time and validated against the
+satellite-derived inundation extent, the model indicates a fluidised debris flood with a solid fraction of about 0.3,
+a basal friction angle of about $2^\circ$ and a peak of about $9\times10^4$\,m$^3$/s at the border, attenuated to
+$4.6$--$4.9\times10^4$\,m$^3$/s at Syabrubesi. It reproduces the observed extent with a critical success index of
+0.78 and the arrival at Syabrubesi within the observed window; arrival time and extent are converged for spacings of
+12--6\,m. A viscoplastic or denser flow arrives too late, which excludes a dense debris flow. On the
+64\,km corridor to Devighat the flood forms a long wave that reaches the Trishuli valley about two hours after the
+collapse. The nested 3D model resolves run-up and backflow but overestimates the inundated area by 40--65\%.
+\end{abstract}
+
+% \ifcsname highlights\endcsname   % highlights environment: elsarticle >= 3.3 (also in highlights.txt)
+% \begin{highlights}
+% \item Meshfree two-phase shallow-water model with exact mass conservation per phase
+% \item Viscoplastic fluid phase with yield stress driven by the computed solid fraction
+% \item Nested 3D incompressible Finite Pointset Method on real terrain
+% \item Validation against satellite flood extent and gauge timing of the 2026 Nepal flood
+% \item Observations exclude a dense viscoplastic flow and indicate a fluidised debris flood
+% \end{highlights}
+% \fi
+
+\begin{keyword}
+Finite Pointset Method \sep meshfree \sep generalized finite differences \sep two-phase shallow water \sep
+viscoplastic \sep debris flood \sep free-surface flow \sep satellite validation
+\end{keyword}
+\end{frontmatter}
+
+
+%=====================================================================================================
+\section{Introduction}
+Glacier and rock--ice avalanches that transform into debris flows and floods are among the most destructive
+mass movements in high mountains. The Chamoli disaster of 2021 \cite{Shugar2021} and, more recently, the flood
+of 26 August 2026 in the Bhote Koshi--Trishuli corridor of Nepal, where an ice--rock avalanche in the upper
+Lhende Khola released a debris-laden surge that destroyed the Rasuwagadhi border crossing, Timure and large
+parts of Syabrubesi \cite{YAE2026,NDRRMA2026,EMSR927}, illustrate the cascading character of these hazards and
+the difficulty of predicting their reach.
+
+Two classes of models are used for such flows. Depth-averaged (shallow-water type) models, with a Coulomb or
+Voellmy basal resistance \cite{SavageHutter1989,Voellmy1955,Christen2010} or with separate solid and fluid
+phases \cite{PitmanLe2005,Pudasaini2012,PudasainiMergili2019,Mergili2017,IversonGeorge2014}, or with a
+single-phase viscoplastic (Bingham or quadratic) rheology for mudflows \cite{OBrienJulien1988,OBrien1993}, are efficient enough
+for tens of kilometres of valley and are the state of practice for hazard assessment. They cannot, however,
+represent the vertical structure of a 20--50\,m deep flow in a gorge, run-up on the valley sides,
+superelevation in bends or backflow into tributaries. Three-dimensional Navier--Stokes simulations resolve these
+features \cite{LohnerAntil2026} but are expensive and still need inflow conditions that depend on the
+upstream process chain.
+
+In this paper we combine both levels in one meshfree framework based on the Finite Pointset Method (FPM)
+\cite{Kuhnert1999,TiwariKuhnert2003,TiwariKuhnert2007}. FPM approximates differential operators by weighted
+least squares (generalized finite differences \cite{LiszkaOrkisz1980}) on a cloud of moving points and therefore
+needs no mesh, handles free surfaces and moving fronts naturally and treats complex terrain through boundary
+points.
+
+The constitutive behaviour of the fluid phase differs between the two-phase models. In Pitman \& Le
+\cite{PitmanLe2005} the fluid is inviscid. Pudasaini \cite{Pudasaini2012} uses a Newtonian viscous fluid and adds an
+enhanced, non-Newtonian viscous stress that arises from gradients of the solid fraction (solid--fluid interaction);
+Pudasaini \& Mergili \cite{PudasainiMergili2019} treat the fine-solid phase as a viscoplastic material. Iverson \&
+George \cite{IversonGeorge2014} describe the mixture by Coulomb friction with an evolving pore pressure. The
+interstitial fluid of a debris flood, however, is itself a muddy slurry with a yield stress and a viscosity that
+increase exponentially with the sediment concentration \cite{OBrienJulien1988}; single-phase mudflow models such as
+FLO-2D \cite{OBrien1993} use this quadratic rheology with a prescribed concentration. Here we combine both: the
+quadratic rheology is applied to the fluid phase of the two-phase model, with the concentration taken from the
+local solid fraction of the solution, so that the slurry stiffens where solids accumulate.
+
+We develop
+\begin{enumerate}
+\item a Lagrangian two-phase depth-averaged FPM model (FPM-SWE) with exact mass conservation per phase, in which
+the fluid phase can be a viscoplastic slurry whose yield stress and viscosity follow the solid fraction computed by
+the two-phase model,
+\item a three-dimensional incompressible FPM solver for free-surface flow over DEM terrain, nested into the
+two-phase model,
+\end{enumerate}
+together with the numerical ingredients needed to make them robust on real terrain (Section~\ref{sec:num}). The
+methods are verified on standard tests (Section~\ref{sec:tests}) and then calibrated and validated against
+observations of the 2026 Bhote Koshi flood: the observed travel time between the Gyirong Port camera and the
+Syabrubesi gauge, and the satellite-derived inundation extent (Section~\ref{sec:event}).
+
+%=====================================================================================================
+\section{Mathematical models}\label{sec:models}
+\subsection{Two-phase depth-averaged model}
+We consider a mixture of a solid phase $s$ (rock, ice, sediment; density $\rho_s$) and a fluid phase $f$ (water;
+density $\rho_f$) flowing over terrain $z_b(x,y)$. Let $h_s=\alpha_s h$ and $h_f=\alpha_f h$ be the phase
+depths, $h=h_s+h_f$ the flow depth, $\alpha_s+\alpha_f=1$, $\gamma=\rho_f/\rho_s$ and $\vect u_s$, $\vect u_f$
+the depth-averaged phase velocities. Following the reduced forms of Pitman \& Le \cite{PitmanLe2005} and
+Pudasaini \cite{Pudasaini2012} (without virtual mass and without the enhanced non-Newtonian viscous stress of
+\cite{Pudasaini2012}, which is replaced by the quadratic rheology below), mass conservation reads
+\begin{equation}
+\partial_t h_s+\nabla\cdot(h_s\vect u_s)=0,\qquad \partial_t h_f+\nabla\cdot(h_f\vect u_f)=0,
+\label{eq:mass}
+\end{equation}
+and the momentum balances in Lagrangian form ($\dd_p/\dd t=\partial_t+\vect u_p\cdot\nabla$) are
+\begin{align}
+\frac{\dd_s\vect u_s}{\dd t} &= -g\nabla z_b-\gamma g\nabla h-(1-\gamma)\frac{g}{\alpha_s h}\nabla\Big(\frac{\alpha_s h^2}{2}\Big)
+-\tan\delta\,(1-\gamma)\,g\cos\theta\,\frac{\vect u_s}{|\vect u_s|}+K_s(\vect u_f-\vect u_s),\label{eq:mom_s}\\
+\frac{\dd_f\vect u_f}{\dd t} &= -g\nabla(z_b+h)-\frac{g\,n^2|\vect u_f|\vect u_f}{h^{4/3}}+K_f(\vect u_s-\vect u_f)\nonumber\\
+&\quad-\chi\Big(\frac{\tau_y}{\rho_m h}\frac{\vect u_f}{|\vect u_f|}+\frac{K\eta}{8\rho_m h^2}\vect u_f\Big)
++\nabla\cdot(\nu_{\rm nn}\nabla\vect u_f).\label{eq:mom_f}
+\end{align}
+The solid feels the topographic slope, the fluid pressure gradient (buoyancy, $\gamma g\nabla h$) and its own
+effective (grain) pressure, and a Coulomb basal resistance with friction angle $\delta$ reduced by buoyancy,
+$\theta$ being the local slope angle. The fluid is subject to the hydrostatic gradient of the mixture surface and
+a Manning bed resistance with coefficient $n$.
+
+\paragraph{Fluid rheology.} With $\chi=0$ and $\nu_{\rm nn}=0$ the fluid is Newtonian (inviscid apart from the
+turbulent Manning resistance). With $\chi=1$ it is a viscoplastic slurry with the quadratic rheology of O'Brien and
+Julien \cite{OBrienJulien1988,OBrien1993}, whose depth-integrated friction slope is
+$S_f=\tau_y/(\rho_m g h)+K\eta|\vect u_f|/(8\rho_m g h^2)+n^2|\vect u_f|^2/h^{4/3}$ (yield, laminar viscous and
+turbulent parts). Yield stress and dynamic viscosity depend exponentially on the volumetric concentration,
+\begin{equation}
+\tau_y=a_1e^{b_1C_v},\qquad \eta=a_2e^{b_2C_v},\qquad C_v=\min(\alpha_s,C_{v,\max}),\qquad
+\rho_m=C_v\rho_s+(1-C_v)\rho_f,
+\label{eq:rheo}
+\end{equation}
+and, in contrast to single-phase mudflow models, $C_v$ is not prescribed but is the local solid fraction of the
+two-phase solution. We use the coefficients of the Aspen Pit~1 mudflow sample \cite{OBrienJulien1988},
+$a_1=0.0181$\,Pa, $b_1=25.7$, $a_2=0.0036$\,Pa\,s, $b_2=22.1$, the laminar resistance parameter $K=2285$ and
+$C_{v,\max}=0.55$; at $C_v=0.3$ they give $\tau_y\approx40$\,Pa and $\eta\approx2.7$\,Pa\,s, at $C_v=0.5$
+$\tau_y\approx7$\,kPa and $\eta\approx230$\,Pa\,s. The same rheology enters the lateral (depth-averaged) stresses
+through the apparent kinematic viscosity
+\begin{equation}
+\nu_{\rm nn}=\min\Big(\frac{\eta+\tau_y/\dot\gamma}{\rho_m},\,\nu_{\max}\Big),\qquad \dot\gamma=\frac{3|\vect u_f|}{h}+\dot\gamma_0,
+\label{eq:nunn}
+\end{equation}
+with the depth-averaged shear rate of a parabolic profile, $\dot\gamma_0=10^{-2}$\,s$^{-1}$ and
+$\nu_{\max}=50$\,m$^2$/s.
+
+\paragraph{Interphase drag.} The interphase drag is written in the terminal-velocity
+(Richardson--Zaki type) form used in r.avaflow \cite{RichardsonZaki1954,Pudasaini2012,Mergili2017},
+\begin{equation}
+\beta=\frac{\alpha_s\alpha_f(\rho_s-\rho_f)g}{U_T},\qquad K_s=\frac{\beta}{\alpha_s\rho_s}=\frac{\alpha_f(1-\gamma)g}{U_T},\qquad
+K_f=\frac{\beta}{\alpha_f\rho_f}=\frac{\alpha_s(1/\gamma-1)g}{U_T},
+\label{eq:drag}
+\end{equation}
+with the terminal velocity $U_T$ controlling the strength of the coupling. For $\alpha_s\to0$ or $\alpha_s\to1$
+the system reduces to the single-phase shallow-water equations; with $\gamma\to0$ the solid equation becomes the
+Savage--Hutter model with Coulomb friction \cite{SavageHutter1989}. An optional Voellmy turbulent term
+$-g|\vect u_s|\vect u_s/(\xi h)$ \cite{Voellmy1955} is available for the solid but not used here.
+
+\subsection{Three-dimensional incompressible model}
+In the 3D model the debris flood is treated as a single incompressible mixture of density
+$\rho=\alpha_s\rho_s+\alpha_f\rho_f$,
+\begin{equation}
+\nabla\cdot\vect v=0,\qquad \rho\frac{\dd\vect v}{\dd t}=-\nabla p+\nabla\cdot\big(2\eta\,\mathsf D(\vect v)\big)+\rho\vect g,
+\qquad \mathsf D=\tfrac12(\nabla\vect v+\nabla\vect v^{\mathsf T}),
+\label{eq:ns}
+\end{equation}
+with $p=0$ at the free surface. The viscosity is either a Smagorinsky eddy viscosity,
+$\eta=\rho(\nu+(C_s\Delta x)^2|\mathsf D|)$ with $|\mathsf D|=\sqrt{2\mathsf D:\mathsf D}$ \cite{Smagorinsky1963},
+used in this paper, or a regularised Herschel--Bulkley law $\eta=\tau_y(1-e^{-m|\mathsf D|})/|\mathsf D|+K|\mathsf D|^{n-1}$
+\cite{Papanastasiou1987}. At the terrain we impose $\vect v\cdot\vect n=0$ (free slip at the resolutions used
+here) through the pressure boundary condition of Section~\ref{sec:walls}.
+
+%=====================================================================================================
+\section{Numerical method}\label{sec:num}
+\subsection{FPM operators}\label{sec:lsq}
+Let $\vect x_i$ be a point and $N_i=\{j:\ |\vect x_j-\vect x_i|<r\}$, $r=r_f\Delta x$, its neighbours. For a
+field $\phi$ we seek the coefficients $\vect a=(\partial_x\phi,\partial_y\phi,[\partial_z\phi],\partial_{xx}\phi,\dots)_i$
+of the Taylor expansion $\phi_j-\phi_i\approx\vect m(\vect x_j-\vect x_i)^{\mathsf T}\vect a$ by minimising
+\begin{equation}
+J(\vect a)=\sum_{j\in N_i}w_{ij}\big(\phi_j-\phi_i-\vect m_{ij}^{\mathsf T}\vect a\big)^2+\lambda\,\vect a^{\mathsf T}\Lambda\vect a,
+\qquad w_{ij}=\exp\!\big(-\alpha|\vect x_j-\vect x_i|^2/r^2\big),
+\label{eq:lsq}
+\end{equation}
+with the monomials $\vect m=(\xi,\eta,\tfrac12\xi^2,\xi\eta,\tfrac12\eta^2)$ in 2D and
+$\vect m=(\xi,\eta,\zeta,\tfrac12\xi^2,\tfrac12\eta^2,\tfrac12\zeta^2,\xi\eta,\xi\zeta,\eta\zeta)$ in 3D, scaled by $r$.
+The solution is linear in the differences, $\vect a=\sum_j\vect c_{ij}(\phi_j-\phi_i)$, which defines stencils
+for $\nabla$ and $\Delta$ that are computed once per time step and reused for all fields. We use $r_f=2.3$ (3D)
+and $2.5$ (2D), $\alpha=6.25$.
+
+\paragraph{Regularisation of the second-order block.} At free surfaces, fronts and in thin sheets the
+neighbourhoods are one-sided and the moment matrix is ill-conditioned. A ridge term $\lambda\,\mathrm{tr}(A)/k$
+added to all diagonal entries stabilises the solution but destroys the exactness of the operators for linear
+fields; in a hydrostatic tank this produced a 2\% pressure error and a slowly growing spurious velocity. We
+therefore apply the regularisation only to the second-order coefficients, $\Lambda=\mathrm{diag}(0,\dots,0,1,\dots,1)$.
+If $\phi$ is linear, the minimiser of \eqref{eq:lsq} has vanishing second-order coefficients and zero residual,
+so it is unchanged by the penalty: gradients of linear fields are exact and their Laplacian vanishes, for any
+$\lambda$. With $\lambda=0.02$ the hydrostatic tank is at rest to $|\vect v|<10^{-8}$\,m/s
+(Section~\ref{sec:hydro}).
+
+\paragraph{First-order gradient at free-surface points.} The pressure gradient at free-surface points, where
+$p=0$ is prescribed and the stencil is one-sided, is computed with linear least squares
+($\vect m=(\xi,\eta,\zeta)$, no regularisation), which is exact for the hydrostatic pressure and keeps a resting
+surface at rest.
+
+\subsection{Three-dimensional projection scheme}
+Algorithm~\ref{alg:3d} summarises one time step, following \cite{Chorin1968,TiwariKuhnert2003}.
+\begin{algorithm}[t]
+\caption{One time step of the 3D FPM solver.}\label{alg:3d}
+\begin{algorithmic}[1]
+\State neighbour search (cell lists) over fluid points and the \emph{active} terrain points within $r$ of the fluid
+\State LSQ stencils $\vect c^{\nabla}_{ij}$, $c^{\Delta}_{ij}$ (Section~\ref{sec:lsq}); linear stencils for free-surface points
+\State strain rate, viscosity $\eta_i$; explicit viscous force $\eta\Delta\vect v+2\mathsf D\nabla\eta$
+\State $\Delta t=\min\big(C_{\rm CFL}\Delta x/|\vect v|_{\max},\ 0.15\rho\Delta x^2/\eta_{\max},\ 0.25\sqrt{\Delta x/g}\big)$
+\State predictor $\vect v^*=\vect v^n+\Delta t(\vect g+\vect f_{\rm visc}/\rho)$
+\State free-surface detection (Section~\ref{sec:fs}); Dirichlet data at the free surface, inflow and outflow
+\State terrain pressure by extrapolation (Section~\ref{sec:walls}) and elimination from the system
+\State solve $\Delta p=\frac{\rho}{\Delta t}\nabla\cdot\vect v^*$ (BiCGSTAB with Jacobi preconditioning, warm start)
+\State corrector $\vect v^{n+1}=\vect v^*-\frac{\Delta t}{\rho}\nabla p$; move points $\vect x^{n+1}=\vect x^n+\Delta t\,\vect v^{n+1}$
+\State particle shifting (tangential at the free surface) and terrain safeguard
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Terrain from a DEM}\label{sec:walls}
+The terrain is a bilinear interpolant $z_b(x,y)$ of the DEM. Terrain points are generated on a horizontal grid of
+spacing $\Delta x$ at $(x,y,z_b)$ and in $n_\ell=3$ layers along the inward normal
+$\vect n=(-\partial_xz_b,-\partial_yz_b,1)/|\cdot|$. Where the terrain drops by more than $1.2\Delta x$ between
+neighbouring grid columns (cliffs, gorge walls), additional points are placed \emph{on} the bilinear surface by
+bisection along the descent direction, so that steep walls are resolved with the same point spacing. Points
+closer than $0.3\Delta x$ are merged. Only terrain points within $r$ of the fluid enter a time step.
+
+The terrain pressure is not an unknown. For a terrain point $w$ we use the Shepard average of the fluid
+neighbours, $\bar p_w=\sum_j\omega_{wj}p_j$, and correct it with the normal derivative from the projection
+condition $\vect v^{n+1}\cdot\vect n=0$, $\partial_np=\rho\,\vect v^*_w\cdot\vect n/\Delta t$, and the hydrostatic
+tangential gradient $\rho\vect g\cdot\vect t$:
+\begin{equation}
+p_w=\sum_j\omega_{wj}p_j-\bar d_w\,\frac{\rho}{\Delta t}\vect v^*_w\cdot\vect n-\sum_j\omega_{wj}\rho\,\vect g\cdot\big(\vect d_{wj}-(\vect d_{wj}\cdot\vect n)\vect n\big),
+\qquad \bar d_w=\sum_j\omega_{wj}\,\vect d_{wj}\cdot\vect n,
+\label{eq:wallp}
+\end{equation}
+with $\vect d_{wj}=\vect x_j-\vect x_w$. Since \eqref{eq:wallp} is linear in the fluid pressures, the terrain
+points are eliminated from the Poisson system. Points that penetrate the terrain plane are projected back to a
+distance $0.35\Delta x$ and their inward normal velocity is removed.
+
+\subsubsection{Free surface}\label{sec:fs}
+The classical FPM criteria (an angular gap in the neighbourhood together with an asymmetry indicator
+$|\vect g_C|$, where $\vect g_C$ is the normalised kernel-weighted centroid shift \cite{TiwariKuhnert2003,Marrone2010})
+fail next to valley sides: terrain points that rise above the water fill the gap and mask the surface, so that
+surface points next to a wall are classified as interior and fall freely. We therefore compute the outward
+normal from the \emph{fluid} neighbours only and remove its components pointing into the terrain,
+\begin{equation}
+\vect o_i=-\sum_{j\in N_i^{\rm fluid}}w_{ij}(\vect x_j-\vect x_i),\qquad
+\vect o_i\leftarrow\vect o_i-\min(0,\vect o_i\cdot\vect n_w)\,\vect n_w,
+\end{equation}
+for all terrain neighbours $w$ with $|\vect x_w-\vect x_i|<1.5\Delta x$ (inward normals $\vect n_w$),
+and classify $i$ as free surface if $|\vect o_i|$ exceeds a threshold (scaled by the full lattice sum) and the
+cone of half-angle $45^\circ$ around $\vect o_i$ contains no fluid neighbour. Points with fewer than 10 interior
+fluid neighbours (thin films, spray) are free-surface points as well.
+
+\subsubsection{Inflow, outflow and nesting}
+At the inflow edge, buffer layers of points with prescribed velocity $v_{\rm in}$ and hydrostatic pressure are
+emitted whenever the last layer has moved by $\Delta x$. For a prescribed hydrograph $Q(t)$ the inflow level
+$\eta_{\rm in}(t)$ is obtained from $v_{\rm in}A(\eta_{\rm in})=Q(t)$ by bisection on the DEM cross-section $A$.
+In the nested runs $Q(t)$, $v_{\rm in}$ and the mixture density are taken from the two-phase FPM-SWE run: the
+signed volume flux of solid and fluid points through the edge of the 3D window is accumulated every 5\,s.
+Points near open boundaries receive the hydrostatic pressure of their column, and points that leave the window
+are removed.
+
+\subsection{Two-phase FPM-SWE}
+\paragraph{Lagrangian points with constant volume.} Each solid point carries a constant solid volume $V_i$ and
+each fluid point a constant water volume. The phase depths are kernel sums over the points of the respective
+phase,
+\begin{equation}
+h_{s,i}=\sum_{j\in s}V_jW_{ij},\qquad h_{f,i}=\sum_{j\in f}V_jW_{ij},\qquad W_{ij}=\frac{\alpha}{\pi r^2}e^{-\alpha|\vect x_j-\vect x_i|^2/r^2},
+\label{eq:hsum}
+\end{equation}
+which is the integrated form of \eqref{eq:mass}; total solid and fluid volumes are conserved exactly. (An
+earlier variant evolving a point area $a_i$ with $\dd a_i/\dd t=a_i\nabla\cdot\vect u$ proved fragile in strongly
+spreading flows.) The velocity of the other phase at a point is the kernel average over that phase. All
+gradients in \eqref{eq:mom_s}--\eqref{eq:mom_f} are computed with the 2D LSQ stencils over the points of both
+phases; $\nabla z_b$ is evaluated analytically from the DEM.
+
+\paragraph{Wet/dry fronts.} A front point (angular gap $>1.9$ rad and asymmetry above threshold) receives one
+virtual point at $\vect x_v=\vect x_i+\Delta x\,\hat{\vect o}_i$ in its stencil with
+\begin{equation}
+\eta_v=\min\big(z_b(\vect x_v),\,\eta_i\big),\qquad h_v=\eta_v-z_b(\vect x_v)\ge0 .
+\end{equation}
+Water runs onto lower dry ground, but terrain that rises above the local surface exerts no force, so that a
+shoreline at rest stays at rest. Points without a valid stencil (isolated sheets) are accelerated by gravity
+along the terrain only.
+
+\paragraph{Time stepping.} The explicit forces are applied first; drag and friction are then integrated
+implicitly, which keeps the scheme stable for strong coupling and prevents friction from reversing the flow:
+\begin{equation}
+\vect u_s^{**}=\frac{\vect u_s^*+\Delta t K_s\bar{\vect u}_f}{1+\Delta tK_s},\qquad
+\vect u_s^{n+1}=\vect u_s^{**}\max\!\Big(0,1-\frac{\Delta t\tan\delta(1-\gamma)g\cos\theta}{|\vect u_s^{**}|}\Big),
+\end{equation}
+and analogously for the fluid with the Manning term $1/(1+\Delta t\,g n^2|\vect u_f|h^{-4/3})$. For the
+viscoplastic fluid the viscous part is integrated implicitly and the yield stress like the Coulomb term,
+\begin{equation}
+\vect u_f^{***}=\frac{\vect u_f^{**}}{1+\Delta t\,K\eta/(8\rho_mh^2)},\qquad
+\vect u_f^{n+1}=\vect u_f^{***}\max\!\Big(0,1-\frac{\Delta t\,\tau_y}{\rho_m h|\vect u_f^{***}|}\Big),
+\end{equation}
+so that the slurry comes to rest exactly where the driving forces cannot overcome the yield stress, without a
+regularisation of the rheology and without a time-step restriction from the (large) viscosity. The lateral term
+$\nabla\cdot(\nu_{\rm nn}\nabla\vect u_f)$ is added to the artificial viscosity of the fluid points. An artificial
+viscosity $\nu_a=C_v\Delta x(|\vect u|+\sqrt{gh})$, $C_v=0.1$, applied within each phase, damps oscillations at
+hydraulic jumps. The time step satisfies $\Delta t\le0.3\Delta x/\max(|\vect u|+\sqrt{gh})$.
+
+\paragraph{Cloud management.} Every five steps, two points of the same phase closer than $0.5\Delta x$ are merged
+(volumes added, momentum-weighted velocity and position) provided that the merged volume does not exceed
+$2.5\Delta x^2\max(h_i,h_j)$, and gaps between two points at distance $1.5$--$2.2\Delta x$ inside the cloud are
+filled with a new point that takes one third of the volume of each of the two. Both operations conserve volume
+and momentum exactly.
+
+\paragraph{Inflow.} Solid and fluid points are emitted on staggered lattices at the inflow edge with volumes
+$\alpha_{\rm in}h_{\rm in}\Delta x^2$ and $(1-\alpha_{\rm in})h_{\rm in}\Delta x^2$, where $h_{\rm in}$ follows from the
+prescribed hydrograph as in the 3D model.
+
+\paragraph{Implementation.} Both solvers are written in Julia and multithreaded (neighbour search, stencils,
+kernel sums, Poisson assembly, sparse matrix--vector products). Run times quoted below refer to 2 threads.
+
+\paragraph{3D point distribution.} A compression correction $-\epsilon\rho\Delta t^{-2}\max(\rho^N_i-1,0)$, with the
+kernel number density $\rho^N_i$ normalised by its lattice value and $\epsilon=0.05$, is added to the Poisson
+source, and points are shifted along $-\vect g_C$ (tangentially at the free surface) \cite{Lind2012}. In 3D, point
+insertion must avoid the centres of the cubic lattice (distance $\sqrt3\Delta x/2$): a midpoint insertion
+criterion with a clearance below $0.866\Delta x$ doubles the number of points and creates volume. Because the
+3D points do not carry volumes, insertion and merging change the volume of thin, mostly free-surface flows; they
+are therefore switched off in the runs below.
+
+%=====================================================================================================
+\section{Verification}\label{sec:tests}
+\subsection{Hydrostatic tank (3D)}\label{sec:hydro}
+A tank of $1\times1$\,m with water $0.8$\,m deep ($\Delta x=0.1$\,m, 648 fluid points) is bounded by terrain points
+generated from a ``DEM'' with vertical cliffs, so that the cliff-face point generation of Section~\ref{sec:walls}
+is exercised. Figure~\ref{fig:hydro} shows that the pressure equals $\rho g(H-z)$ and that the maximum speed stays
+below $10^{-8}$\,m/s over 3\,s. With the ridge term applied to all coefficients instead of the second-order block
+only, the same test develops a pressure error of about 2\% and velocities of up to 0.8\,m/s within 3\,s.
+\begin{figure}[t]\centering
+\includegraphics[width=0.9\textwidth]{figs/hydrostatic3d.pdf}
+\caption{3D hydrostatic tank: (a) FPM pressure versus $\rho g(H-z)$; (b) maximum speed.}\label{fig:hydro}
+\end{figure}
+
+\subsection{Frictionless dam break (FPM-SWE)}
+A reservoir of depth $h_0=10$\,m ($0\le x\le50$\,m) in a 20\,m wide channel with walls formed by high terrain
+is released on a dry, flat bed. Figure~\ref{fig:dambreak} compares the depth at $t=2$\,s with the Ritter
+solution \cite{Ritter1892}. The mean error $\langle|h-h_R|\rangle/h_0$ in the channel centre decreases from
+0.093 ($\Delta x=2$\,m) to 0.047, 0.026 and 0.015 ($\Delta x=0.25$\,m), i.e.\ with rates 0.98, 0.86 and 0.75, close to
+first order. The largest errors are at the dry front, which lags behind the theoretical front $x_0+2\sqrt{gh_0}t$
+as is common for particle methods with kernel-summed depths \cite{Vacondio2012}.
+\begin{figure}[t]\centering
+\includegraphics[width=0.95\textwidth]{figs/dambreak.pdf}
+\caption{Dam break on a dry bed: (a) depth of all points at $t=2$\,s for three spacings versus the Ritter solution;
+(b) mean error versus $\Delta x$.}\label{fig:dambreak}
+\end{figure}
+
+\subsection{Lake at rest}
+Still water ($\eta=2$\,m) in a parabolic bowl $z_b=0.01(x^2+y^2)$ with a wet/dry shoreline is simulated with the
+single-phase and the two-phase model (solid fraction 0.3, $\delta=20^\circ$). In the two-phase case the solid
+remains exactly at rest because the static Coulomb friction exceeds the residual forces. The fluid develops
+velocities of about $0.12$\,m/s confined to the shoreline (Figure~\ref{fig:lake}); they originate from the
+smearing of the kernel-summed depth \eqref{eq:hsum} over the support radius at the edge of the cloud. The
+interior is at rest to round-off. A Shepard-corrected depth summation near fronts is a possible remedy.
+\begin{figure}[t]\centering
+\includegraphics[width=0.45\textwidth]{figs/lake.pdf}
+\caption{Lake at rest in a parabolic bowl: maximum velocity (single phase; two-phase fluid and solid).}\label{fig:lake}
+\end{figure}
+
+\subsection{Two-phase dam break on a slope}
+A reservoir of 5\,m depth with solid fraction 0.4 is released in a 20\,m wide channel with 2\% slope
+($\rho_s=2400$\,kg/m$^3$, $U_T=1$\,m/s, $n=0.04$). With $\delta=15^\circ$ the buoyancy-reduced friction
+($\tan\delta(1-\gamma)\approx0.16$) exceeds the slope: the solid front stops at about 70\,m while the water
+drains to 134\,m after 20\,s (Figure~\ref{fig:twophase}), i.e.\ the model separates deposition and run-off.
+With $\delta=2^\circ$ both phases travel together (fronts at 164\,m). In both cases the volumes of both phases
+are conserved to round-off.
+\begin{figure}[t]\centering
+\includegraphics[width=0.95\textwidth]{figs/twophase_dambreak.pdf}
+\caption{Two-phase dam break on a 2\% slope: solid and fluid depths (volumes binned over 5\,m) at 5, 10 and 20\,s
+for two basal friction angles.}\label{fig:twophase}
+\end{figure}
+
+\subsection{Newtonian versus viscoplastic fluid phase}\label{sec:nn}
+The influence of the fluid rheology is examined with a reservoir of $30\times20$\,m and 5\,m depth released on a 2\%
+slope ($\Delta x=1$\,m, $\delta=2^\circ$, $U_T=5$\,m/s, $n=0.04$), with solid fractions 0.3 and 0.5 and the fluid
+phase either Newtonian or viscoplastic \eqref{eq:rheo}. Table~\ref{tab:nn} lists the fronts and the mean fluid
+speed after 30\,s. At $\alpha_s=0.3$ the yield stress (40\,Pa) is small compared with the driving stress
+$\rho_m g h\sin\theta$ of a several metres deep flow; the viscoplastic fluid is slowed by about 15\% and its front
+lags by 9\,m, while the solid front, dragged along by the more sluggish but still mobile fluid, even advances
+slightly. At $\alpha_s=0.5$ the yield stress (about 7\,kPa) exceeds the gravitational driving stress on the 2\% slope
+(about 2\,kPa for the 5\,m deep mixture), so the slurry moves only as long as the depth gradient of the collapsing
+reservoir drives it and decelerates as it thins: the mean fluid speed drops by a factor of 2.7, both fronts lag about
+65\,m behind the Newtonian ones, and the mixture forms a thick lobe. The volumes of both phases are conserved to round-off in all runs. The strong, concentration-controlled
+contrast between a mobile debris flood and a depositing debris flow is thus obtained with one set of rheological
+parameters.
+\begin{table}[t]\centering
+\caption{Two-phase dam break on a 2\% slope after 30\,s: Newtonian versus viscoplastic (quadratic) fluid phase.}\label{tab:nn}
+\begin{tabular}{llrrrr}\toprule
+$\alpha_s$ & fluid & solid front [m] & fluid front [m] & mean $|\vect u_f|$ [m/s] & max $|\vect u_f|$ [m/s]\\\midrule
+0.3 & Newtonian    & 288.7 & 224.8 & 3.42 & 10.14\\
+0.3 & viscoplastic & 297.7 & 215.7 & 2.94 &  8.73\\
+0.5 & Newtonian    & 267.9 & 244.6 & 3.12 & 10.79\\
+0.5 & viscoplastic & 203.1 & 177.2 & 1.17 &  4.23\\\bottomrule
+\end{tabular}
+\end{table}
+
+%=====================================================================================================
+\section{The 26 August 2026 Bhote Koshi debris flood}\label{sec:event}
+\subsection{Event and observations}
+At 08:37 local time an ice--rock avalanche on the north flank of the Langtang Himal entered the Lhende Khola and,
+after a short temporary blockage, sent a debris-laden surge down the Bhote Koshi \cite{YAE2026,Geopera2026,FloodTrace2026}.
+The observations used here are:
+\begin{itemize}
+\item \emph{Timing.} The surge reached Gyirong Port (surveillance camera) at 08:44$\pm$1\,min; the Syabrubesi gauge
+reported at 08:50 and was lost before 09:00 \cite{FloodTrace2026}. Over the 13.8\,km of river between our inflow
+section (just below Gyirong Port) and the gauge this gives a travel time of 6--16\,min.
+\item \emph{Inundation extent.} The UNOSAT satellite-detected mudflow/rockflow extent of 26--28 August
+\cite{UNOSAT2026}, 3.99\,km$^2$ within our domain.
+\item \emph{Magnitudes reported in rapid assessments} (for comparison only): a HEC-RAS estimate of
+23\,000\,m$^3$/s at Syabrubesi with depths of about 15\,m \cite{YAE2026}, gorge trimlines of 48--134\,m that include
+splash and run-up \cite{Geopera2026}, and about 5\,850\,m$^3$/s at Devghat, 200\,km downstream \cite{NDRRMA2026}.
+\end{itemize}
+
+\subsection{Terrain and set-up}
+The domain (Figure~\ref{fig:area}) covers $8.2\times14.4$\,km from just below Gyirong Port to below Syabrubesi. The
+terrain is the NASA High Mountain Asia 8\,m DEM \cite{HMA_DEM}, derived from 2002--2016 stereo imagery and thus
+representing the pre-event valley. Its voids (16\%, mostly on steep slopes) are filled with the Copernicus GLO-30
+DEM \cite{CopDEM} shifted by a smooth local offset (median $-32$\,m, the ellipsoid--geoid difference). Along the
+least-cost river path the bed elevation is made non-increasing and a 10\,m wide channel is cut where needed; with
+the HMA DEM this lowers 22\% of the path by more than 0.5\,m, whereas the Copernicus DSM contains artificial dams of
+up to 20\,m. The river falls 461\,m over 17.9\,km (2.6\%).
+
+The inflow hydrograph is triangular: $2\,000$\,m$^3$/s at $t=0$, a peak $Q_p$ at $t=120$\,s and recession to
+$2\,000$\,m$^3$/s at 1\,500\,s, with $v_{\rm in}=10$\,m/s and solid fraction $\alpha_{\rm in}=0.3$. Material
+parameters: $\rho_s=2\,400$\,kg/m$^3$ (rock--ice mixture), $\rho_f=1\,000$\,kg/m$^3$, $n=0.04$\,s\,m$^{-1/3}$;
+$\delta$, $U_T$ and $Q_p$ are calibrated. The FPM-SWE runs use $\Delta x=12$\,m (about $2\times10^4$ points,
+1\,800\,s simulated in 50--90\,min on 2 threads). The 3D window ($2\times2$\,km around the Syabrubesi confluence)
+uses $\Delta x=8$\,m.
+\begin{figure}[t]\centering
+\includegraphics[width=0.5\textwidth]{figs/study_area.pdf}
+\caption{Domain on the HMA 8\,m DEM (hillshade): UNOSAT observed extent (red), river path (blue), Syabrubesi gauge
+and the window of the nested 3D model (magenta).}\label{fig:area}
+\end{figure}
+
+\subsection{Calibration with the travel time}
+With friction parameters typical of dense debris flows ($\delta=10$--$15^\circ$, $U_T=1$\,m/s) the mixture creeps at
+about 6\,m/s on the 2--3\% valley slope and piles up near the inflow; the flood would need more than 40\,min to
+reach Syabrubesi. Figure~\ref{fig:front} shows the front position along the river for the remaining candidates.
+With $\delta=5^\circ$, $U_T=5$\,m/s the front reaches only 8.8\,km after 1\,050\,s. With $\delta=2^\circ$, $U_T=5$\,m/s
+the front arrives at the gauge at $t=973$\,s for $Q_p=45\,000$\,m$^3$/s and at $t=834$\,s for
+$Q_p=90\,000$\,m$^3$/s, i.e.\ 14.2 and 11.9\,min after the peak passed the inflow section --- both within the observed
+6--16\,min. The event therefore behaved as a strongly fluidised debris flood rather than a granular debris flow,
+consistent with an ice-rich avalanche that entrained river water and sediment.
+\begin{figure}[t]\centering
+\includegraphics[width=0.6\textwidth]{figs/front_time.pdf}
+\caption{Flood front (99.5th percentile of the along-river position of points with $h>1$\,m) versus time; the shaded
+band is the arrival window at the Syabrubesi gauge implied by the observations.}\label{fig:front}
+\end{figure}
+
+\subsection{Validation with the satellite-derived extent}
+We compare the maximum simulated inundation (every cell of a 8\,m grid touched by a point with $h>0.2$\,m at any
+output time) with the observed polygon using the hit rate $H=|S\cap O|/|O|$, the false-alarm ratio
+$F=|S\setminus O|/|S|$ and the critical success index $\mathrm{CSI}=|S\cap O|/|S\cup O|$. Two parts of the observed
+polygon in the Syabrubesi window --- the Langtang Khola reach and a side valley to the south-west --- lie 40--400\,m
+above the confluence and cannot have been reached by the Bhote Koshi flood; they are excluded in the
+``corridor'' scores. Table~\ref{tab:scores} and Figures~\ref{fig:extent}--\ref{fig:sat} summarise the results. Near the border at Timure (Figure~\ref{fig:sat}a, b), the simulated
+extent follows the debris-covered valley floor of the post-event image almost exactly.
+
+\begin{table}[t]\centering
+\caption{Validation scores ($\delta=2^\circ$, $U_T=5$\,m/s, $\alpha_{\rm in}=0.3$). ``Upper'': from the inflow to 4\,km above
+Syabrubesi; ``lower'': the last 4\,km including Syabrubesi; ``window'': the $2\times2$\,km 3D window without the
+unreachable side valleys. Calibration runs ending at 1727\,s; for the full-length reference run see
+Table~\ref{tab:resolution}.}\label{tab:scores}
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccc}
+\toprule
+ & arrival at gauge & peak into window & \multicolumn{4}{c}{CSI (H / F)}\\
+\cmidrule(lr){4-7}
+$Q_p$ [m$^3$/s] & after peak [min] & [m$^3$/s] & whole reach & upper & lower & window\\
+\midrule
+45\,000 (SWE) & 14.2 & $\ge18\,600$ & 0.63 & 0.73 & 0.45 & 0.51\\
+90\,000 (SWE) & 11.9 & $\approx36\,500$ & \textbf{0.76} (0.81/0.07) & \textbf{0.83} (0.89/0.07) & \textbf{0.63} (0.65/0.05) & \textbf{0.73} (0.74/0.01)\\
+45\,000 (nested 3D) & -- & -- & -- & -- & -- & 0.66 (0.82/0.24)\\
+90\,000 (nested 3D) & -- & -- & -- & -- & -- & 0.63 (0.93/0.33)\\
+\midrule
+observed & 6--16 & (23\,000, HEC-RAS \cite{YAE2026}) & & & & \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.48\textwidth]{figs/extent_rasuwa_A90.png}\hfill
+\includegraphics[width=0.48\textwidth]{figs/extent_nested3d_A90.png}
+\caption{Observed (UNOSAT) versus maximum simulated extent for $Q_p=90\,000$\,m$^3$/s. Left: two-phase FPM-SWE over the
+whole reach; right: nested 3D FPM in the Syabrubesi window. Green: flooded in both; red: observed only; blue:
+simulated only.}\label{fig:extent}
+\end{figure}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.95\textwidth]{figs/satellite_syabrubesi.pdf}
+\caption{Rasuwagadhi border and Timure (a, b; window $2.4\times2.4$\,km) and Syabrubesi (c, d) before and after the
+event, with the UNOSAT extent (red) and the maximum simulated extents of the reach runs ($Q_p=90\,000$\,m$^3$/s,
+$\Delta x=12$\,m, 2100\,s): two-phase model with Newtonian (yellow) and viscoplastic (cyan dashed) fluid phase and, in
+the windows at Timure and Syabrubesi, the nested 3D FPM at 8\,m (magenta; the straight northern edges are the inflow
+sections of the windows).
+The same overlays are used for the downstream sites in Figure~\ref{fig:sat_corridor}. The images are placed from their
+published centre and pixel size (positional uncertainty about 20\,m).}\label{fig:sat}
+\end{figure}
+
+With the larger peak the two-phase model reproduces the observed extent with CSI 0.76 over the whole reach and
+0.83 in the gorge upstream of Syabrubesi, with very few false alarms ($F\le0.07$). The peak is attenuated from
+90\,000\,m$^3$/s at the border to about 36\,500\,m$^3$/s (5-sample moving average) when it enters the Syabrubesi window,
+with a solid fraction of 0.30 there (Figure~\ref{fig:hydro_w}). These calibration runs ended at 1727\,s; the
+reference run repeated over the full 2100\,s (Sections~\ref{sec:nn_event} and \ref{sec:resolution}) gives CSI 0.78 for
+the whole reach, 0.82 upstream, 0.69 downstream and 0.80 in the window, an arrival 12.2\,min after the inflow peak
+(60-s mean criterion), and a peak entering the window of 37\,300\,m$^3$/s at 12\,m, which rises to 46\,200--48\,600\,m$^3$/s
+at 8 and 6\,m. An independent single-phase calibration on the Syabrubesi window alone, with a Voellmy law and the
+same scoring, gave its best agreement for peaks of about 45\,000\,m$^3$/s at the window edge (CSI 0.72 in the
+corridor, against 0.56--0.59 for 23\,000\,m$^3$/s with any friction law), consistent with the two-phase result. Both
+are about twice the water-only HEC-RAS estimate \cite{YAE2026}, which is expected for a sediment-bulked flow.
+\begin{figure}[t]\centering
+\includegraphics[width=0.6\textwidth]{figs/hydrograph_window.pdf}
+\caption{Mixture and solid discharge into the 3D window (northern edge) from the two-phase runs.}\label{fig:hydro_w}
+\end{figure}
+
+\subsection{Nested 3D simulation at Syabrubesi}
+The 3D model is driven by the mixture discharge of Figure~\ref{fig:hydro_w} (from $t=946$\,s, when it exceeds
+6\,000\,m$^3$/s), with $v_{\rm in}=17.6$\,m/s and $\rho=1\,418$\,kg/m$^3$, and run for 400\,s
+(Figure~\ref{fig:3dmaps}). Compared with the depth-averaged model at the same inflow it floods a larger part of the
+observed area around the confluence ($H=0.82$ versus 0.51 for $Q_p=45\,000$\,m$^3$/s): the flow runs up the outer
+bank of the bend, is superelevated and penetrates further into the Langtang Khola, as the observed extent shows. It
+also produces false alarms ($F=0.24$--0.33) from spray and run-up on steep slopes, which are resolved by only a few
+points at $\Delta x=8$\,m, and from the absence of bed friction in the single-phase 3D model. At this resolution the 3D
+results are therefore most useful for the flow structure (velocities, run-up, backflow) rather than for the
+inundated area.
+\begin{figure}[t]\centering
+\includegraphics[width=0.85\textwidth]{figs/nested3d_maps.pdf}
+\caption{Nested 3D FPM ($Q_p=90\,000$\,m$^3$/s at the border): free-surface speed (top) and depth (bottom) at three
+times after the inflow at the window edge started.}\label{fig:3dmaps}
+\end{figure}
+
+\subsection{Sensitivity to the fluid rheology and the solid fraction}\label{sec:nn_event}
+The event runs above use a Newtonian fluid phase. To quantify the role of the viscoplastic rheology
+\eqref{eq:rheo} we repeated the reference run ($Q_p=90\,000$\,m$^3$/s, $\Delta x=12$\,m, $\delta=2^\circ$, $U_T=5$\,m/s,
+2100\,s) with the quadratic fluid rheology and the Aspen Pit~1 coefficients, with yield stress and viscosity scaled
+by 0.1 and 10 (which brackets the published mudflow samples \cite{OBrienJulien1988}), and for solid fractions 0.4 and
+0.5 at the inflow (same mixture discharge). For a robust comparison the arrival at the Syabrubesi gauge is taken
+as the time at which the 60-s running mean of the probe depth exceeds 2\,m; isolated fast points, which pass the
+probe up to 4\,min earlier in some runs, are thereby ignored. The reference run, now computed over the full 2100\,s,
+gives an arrival 12.2\,min after the inflow peak and CSI 0.78 over the whole reach (0.80 in the window), slightly
+higher than the scores of Table~\ref{tab:scores}, which were obtained from a run ending at 1727\,s.
+
+Table~\ref{tab:nn_event} summarises the results. At the calibrated solid fraction of 0.3 the extent is insensitive
+to the rheology (CSI 0.78 in all cases): the flow in the gorge is 20--55\,m deep and the yield stress (40\,Pa
+for Aspen Pit~1) is negligible against the driving stress. The travel time is more sensitive. The Aspen Pit~1 and the
+weak slurry delay the arrival by 0.4--1.1\,min, which keeps it inside the observed window of 6--16\,min, whereas the
+ten times stiffer slurry ($\tau_y\approx400$\,Pa, $\eta\approx27$\,Pa\,s) arrives after 17.5\,min and lets 25\%
+less solid pass Syabrubesi. Denser surges are slower and more strongly attenuated even with a Newtonian fluid
+(peak in the window 29\,000 and 21\,600\,m$^3$/s for solid fractions 0.4 and 0.5), and the viscoplastic fluid
+amplifies this: with $\alpha_s=0.5$ the slurry ($\tau_y\approx7$\,kPa) deposits most of its solids upstream of
+Syabrubesi, the peak entering the window drops to 7\,500\,m$^3$/s, the arrival is delayed to 30\,min and the deposit
+area grows fivefold; the observed extent in the window is then missed (CSI 0.24). Thus the observations --- the
+arrival within 16\,min and the inundation of Syabrubesi --- exclude a dense viscoplastic debris flow and are
+consistent with a fluidised debris flood with a solid fraction of about 0.3 and a slurry no stiffer than the Aspen
+Pit~1 material.
+\begin{table}[t]\centering
+\caption{Sensitivity of the reach simulation (Gyirong/Rasuwagadhi--Syabrubesi, $Q_p=90\,000$\,m$^3$/s,
+$\Delta x=12$\,m, 2100\,s) to the solid fraction at the inflow and the rheology of the fluid phase. Arrival: 60-s mean
+depth at the Syabrubesi gauge above 2\,m, in minutes after the inflow peak (observed: 6--16\,min).
+$Q_{\rm win}$: peak mixture discharge into the 3D window (3-sample mean); $V_s$: solid volume that entered the
+window; deposit: area covered by solids slower than 0.5\,m/s at the end.}\label{tab:nn_event}
+\begin{tabular}{llrrrrrrr}\toprule
+$\alpha_s$ & fluid & arrival & $Q_{\rm win}$ & $V_s$ & \multicolumn{3}{c}{CSI} & deposit\\
+ & & [min] & [m$^3$/s] & [$10^6$\,m$^3$] & whole & lower & window & [km$^2$]\\\midrule
+0.3 & Newtonian & 12.2 & 37\,300 & 9.4 & 0.78 & 0.69 & 0.80 & 0.06\\
+0.3 & viscoplastic, Aspen Pit 1 & 13.3 & 36\,600 & 9.1 & 0.78 & 0.69 & 0.80 & 0.06\\
+0.3 & viscoplastic, $\times0.1$ & 12.6 & 36\,100 & 9.4 & 0.78 & 0.70 & 0.79 & 0.05\\
+0.3 & viscoplastic, $\times10$ & 17.5 & 34\,900 & 7.1 & 0.78 & 0.68 & 0.79 & 0.08\\
+0.4 & Newtonian & 13.0 & 29\,000 & 9.3 & 0.77 & 0.65 & 0.76 & 0.08\\
+0.4 & viscoplastic, Aspen Pit 1 & 18.7 & 27\,600 & 7.0 & 0.76 & 0.61 & 0.74 & 0.09\\
+0.5 & Newtonian & 14.5 & 21\,600 & 7.4 & 0.75 & 0.56 & 0.68 & 0.13\\
+0.5 & viscoplastic, Aspen Pit 1 & 29.6 & 7\,500 & 0.9 & 0.64 & 0.17 & 0.24 & 0.30\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resolution study}\label{sec:resolution}
+The reference reach run was repeated with point spacings of 12, 8 and 6\,m, and the nested 3D model with 8, 6 and
+4\,m, all 3D runs being driven by the same inflow taken from the 12\,m two-phase run (Table~\ref{tab:resolution}).
+The two-phase results converge in the quantities used for calibration and validation: from 12 to 8\,m the arrival at
+the Syabrubesi gauge changes by 0.3\,min and the CSI by at most 0.02. The peak discharge entering the Syabrubesi window
+increases by 24\% from 12 to 8\,m and by a further 5\% to 6\,m, i.e.\ the 12\,m runs underestimate the peak through
+numerical damping in the narrow gorge, and the attenuated peak at Syabrubesi is about $4.6$--$4.9\times10^4$\,m$^3$/s
+rather than $3.7\times10^4$\,m$^3$/s. At 6\,m the CSI decreases slightly (0.75 whole, 0.78 window) because the
+scored footprint of each point shrinks with the spacing ($\pm\Delta x$), which lowers the hit rate at the margins
+while the false-alarm ratio stays at 0.01.
+
+The 3D runs at 6 and 4\,m require a smaller time step (CFL number 0.1 and 0.07 instead of 0.2): with 0.2 single points
+accelerated by the fall into the gorge reached speeds above 200\,m/s after 182 and 43\,s, respectively. Points that are
+thrown more than 150\,m above the terrain are removed as spray (1.4\% of the points at 8\,m, about 5\% at 6 and 4\,m).
+With the reduced time step the 8\,m run reaches the end time of 400\,s, whereas the 6 and 4\,m runs still blow up at
+362 and 274\,s, respectively; a time step limited also by the point accelerations is needed for these spacings. For a
+consistent comparison Table~\ref{tab:resolution} also lists the window scores of the maximum extent up to $t=270$\,s,
+which all three runs cover: CSI 0.60, 0.57 and 0.53 for 8, 6 and 4\,m, with hit rates of 0.74--0.67 and false-alarm
+ratios of 0.24--0.28. Over the full run the 8\,m model captures nearly all of the observed extent ($H=0.94$) but floods
+too wide ($F=0.33$), as found before; refining the 3D spacing does not reduce the false alarms, which therefore stem
+from the model (no bed friction, a single fluid, free-slip walls) rather than from the resolution.
+\begin{table}[h]\centering
+\caption{Resolution study ($Q_p=90\,000$\,m$^3$/s, $\alpha_s=0.3$, $\delta=2^\circ$, $U_T=5$\,m/s; two-phase runs over
+2100\,s, 3D runs over 400\,s). Points: number of points at the end of the run (both phases).}\label{tab:resolution}
+\resizebox{\textwidth}{!}{\begin{tabular}{lcccccccc}
+\toprule
+model, $\Delta x$ & end time [s] & points & arrival [min] & peak into window [m$^3$/s] & CSI whole & CSI window & $H$/$F$ window & CSI window, $t\le270$\,s\\
+\midrule
+FPM-SWE, 12\,m & 2100 & $3.1\times10^4$ & 12.2 & 37\,300 & 0.78 & 0.80 & 0.80/0.01 & --\\
+FPM-SWE, 8\,m & 2100 & $6.9\times10^4$ & 12.5 & 46\,200 & 0.78 & 0.79 & 0.80/0.01 & --\\
+FPM-SWE, 6\,m & 2100 & $1.3\times10^5$ & 12.4 & 48\,600 & 0.75 & 0.78 & 0.78/0.01 & --\\
+3D FPM, 8\,m & 400 & $1.1\times10^4$ & -- & -- & -- & 0.64 & 0.94/0.33 & 0.60 (0.74/0.24)\\
+3D FPM, 6\,m & 362$^*$ & $2.2\times10^4$ & -- & -- & -- & 0.62 & 0.88/0.33 & 0.57 (0.73/0.27)\\
+3D FPM, 4\,m & 274$^*$ & $5.1\times10^4$ & -- & -- & -- & 0.53 & 0.68/0.29 & 0.53 (0.67/0.28)\\
+\bottomrule
+\end{tabular}}\\[2pt]
+{\footnotesize $^*$numerical blow-up at this time (CFL 0.1 and 0.07); scores of the extent up to then.}
+\end{table}
+
+%=====================================================================================================
+
+\subsection{Propagation to Betrawati, Trishuli Bazar and Devighat}\label{sec:corridor}
+\paragraph{Set-up.} To follow the flood beyond Syabrubesi the two-phase model is applied to the whole corridor from
+the border to Devighat (Figure~\ref{fig:corridor}a): a domain of $33\times49$\,km (UTM 45N, $x$ 309--342\,km, $y$
+3080--3129\,km) on a 12\,m grid built from the HMA 8\,m DEM with voids filled from the Copernicus N27 and N28 tiles,
+and a 64.4\,km river path from the border (1763\,m) to the western outlet (396\,m) along which the channel is carved
+with a width of 24\,m. The probes lie 13.2\,km (Syabrubesi), 44.1\,km (Betrawati), 53.1\,km (Trishuli Bazar) and
+56.3\,km (Devighat) downstream of the inflow (Figure~\ref{fig:corridor}c). The valley floor between Syabrubesi and
+Betrawati is only 60--120\,m wide; with $\Delta x=24$\,m the flow is artificially dammed and the front stalls, so
+$\Delta x\le12$\,m and a carving width of at least $2\Delta x$ are required. Unlike the reach runs, the river carries a
+base flow: the fluid cloud is initialised along the path with the Manning normal depth of 500\,m$^3$/s computed from
+the DEM cross-sections. The inflow, the calibrated parameters ($\alpha_s=0.3$, $\delta=2^\circ$, $U_T=5$\,m/s) and
+$Q_p=90\,000$\,m$^3$/s are those of the reach runs, and $t=0$ corresponds to about 08:42 local time. Arrival at a
+probe is defined as the time at which the 60-s mean depth exceeds the base-flow depth by 3\,m.
+
+\paragraph{Results.} The runs cover the first three hours, until 11:42 (Figure~\ref{fig:corridor}b,
+Table~\ref{tab:corridor}). Upstream they reproduce the reach results: the flood reaches Syabrubesi after 733\,s (08:54),
+within the observed loss of the gauge between 08:50 and 09:00, and the depth there peaks at about 50\,m (60-s mean)
+at 09:13. Downstream of Syabrubesi the front slows to about 8.5\,m/s on average and reaches Betrawati at 09:54. The
+depth at Betrawati rises quickly to 19\,m by 10:12 and then slowly to 30\,m at 11:41, i.e.\ the attenuated flood wave
+is long and its maximum at Betrawati lies after 10:30, the time of the peak according to \cite{Geopera2026}, and
+possibly beyond the end of the run. The observations at Betrawati are ambiguous: the loss of the gauge telemetry
+between 09:20 and 09:30 would imply a front speed of about 15--17\,m/s from Syabrubesi, almost twice the simulated
+one. In the wider valley between Trishuli Bazar and Devighat the flood arrives as a moderate rise of 3--5\,m above the
+base flow at about 10:25--10:40 (Devighat 10:36), with maximum depths of 6\,m within the simulated time; at
+Trishuli Bazar the depth rises more gradually and exceeds the 3\,m criterion only at 11:36.
+The discharge of about 5850\,m$^3$/s observed at Devighat at 16:00 \cite{NDRRMA2026,YAE2026} lies beyond the
+simulated period.
+
+The viscoplastic fluid phase (Aspen Pit~1) delays the arrival by 17\,s at Syabrubesi, 3\,min at Betrawati and 4\,min at
+Devighat, and slightly reduces the depths downstream; the extent is the same (CSI 0.56 for both runs, $H=0.57$--0.58,
+$F=0.05$). After three hours about 1.8--1.9\,km$^2$ are covered by solids at rest, containing 31--32\% of the solid
+volume in the domain. The run at 8\,m arrives at Betrawati 6\,min earlier (09:48) than the 12\,m run, and the depth there levels off at
+29\,m at about 11:15. It reaches Trishuli Bazar and Devighat at 10:26--10:29, i.e.\ 70 and 7\,min earlier than at
+12\,m, and the depths there are still rising at the end of the run (14 and 10\,m, against 6\,m at 12\,m). The extent
+score of the corridor is almost unchanged (CSI 0.58, $H=0.60$, $F=0.06$), whereas the deposited area grows from 1.9 to
+2.6\,km$^2$ and the fraction of solids at rest from 32 to 46\%. Refining the spacing thus speeds up and steepens the
+flood wave below Syabrubesi, which supports the view that numerical resistance in the narrow gorge contributes to the
+slow front of the 12\,m runs; the arrival at Betrawati implied by the telemetry loss is, however, not reached at 8\,m
+either.
+
+\paragraph{Nested 3D windows along the corridor.} In addition to Syabrubesi, 3D windows ($\Delta x=8$\,m) were placed
+at Timure directly below the border ($2.4\times2.4$\,km, driven by the border hydrograph) and at Betrawati
+($2\times2$\,km, driven by the flux of the 3-h corridor run through the window's northern edge, peak 13\,700\,m$^3$/s).
+A window at Trishuli Bazar--Devighat was not computed: the discharge entering it within three hours stays below
+3000\,m$^3$/s and the flood raises the water level by only 3--6\,m, i.e.\ by less than one point spacing of the 3D
+model, so the depth-averaged model is the appropriate tool there. Table~\ref{tab:windows3d} compares the 3D and the
+two-phase extents in the same windows. At all three sites the 3D model captures 94--99\% of the observed extent but
+floods too wide (CSI 0.55--0.72), whereas the two-phase model reaches CSI 0.80--0.93 with false-alarm ratios of at
+most 0.05. Counting only 3D points where the flow column is at least one point spacing deep lowers the false-alarm ratio by 12--37\%, so the false alarms are partly due to thin overbank sheets that the 3D model cannot represent at 8\,m;
+the remainder (17--38\%) reflects the missing bed friction and grain stresses of the single-fluid 3D model. Both
+windows ended with a numerical blow-up (Timure at 308\,s, i.e.\ after the peak of the inflow at 115\,s; Betrawati at
+1444\,s, on the rising limb of the long flood wave there), confirming the need for an acceleration-based time-step
+limit in the 3D solver; repeating both runs with half the time step did not help (blow-ups at 86 and 896\,s). At Timure 36\% of the points had to be removed as spray, reflecting the violence of the flow
+of up to 90\,000\,m$^3$/s at more than 50\,m/s in the narrow gorge below the border.
+\begin{table}[t]\centering
+\caption{Nested 3D windows ($\Delta x=8$\,m) versus the two-phase model (12\,m) in the same windows: hit rate $H$,
+false-alarm ratio $F$ and CSI of the maximum extent against the UNOSAT extent. 3D, deep: only points where the flow
+column is at least one spacing (8\,m) deep. Two-phase: reach runs at Timure and Syabrubesi, 3-h corridor run at
+Betrawati.}\label{tab:windows3d}
+{\small\begin{tabular}{lcccc}\toprule
+window (3D end time) & two-phase & 3D, all points & 3D, deep & simulated/observed area (3D)\\
+ & $H$/$F$/CSI & $H$/$F$/CSI & $H$/$F$/CSI & all / deep\\\midrule
+Timure (308\,s) & 0.83/0.03/0.81 & 0.94/0.43/0.55 & 0.91/0.38/0.59 & 1.65 / 1.47\\
+Syabrubesi (400\,s) & 0.80/0.01/0.80 & 0.94/0.33/0.64 & 0.91/0.26/0.69 & 1.40 / 1.23\\
+Betrawati (1444\,s) & 0.97/0.05/0.93 & 0.99/0.27/0.72 & 0.82/0.17/0.70 & 1.36 / 0.99\\\bottomrule
+\end{tabular}}
+\end{table}
+
+Figure~\ref{fig:sat_corridor} compares the maximum simulated extent with the satellite-derived extent and with very
+high-resolution images taken after the event at Betrawati, Bidur/Trishuli Bazar and, on the terrain, at Devighat. At
+Betrawati both runs fill the valley floor that was covered by debris, in close agreement with the UNOSAT outline. At
+Bidur/Trishuli Bazar and Devighat the simulated extent is narrower than the observed one: the debris-covered
+terraces on both banks are reached only partly within the three simulated hours, consistent with the flood wave
+still rising there at the end of the runs.
+\begin{figure}[t]\centering
+\includegraphics[width=0.92\textwidth]{figs/satellite_corridor.pdf}
+\caption{Downstream sites before and after the event: Betrawati (a, b) and Bidur/Trishuli Bazar (c, d), with the UNOSAT
+extent (red) and the maximum extent of the 3-h corridor runs (yellow: Newtonian, cyan dashed: viscoplastic fluid
+phase); (e, f) the same on the terrain around the Devighat and Trishuli Bazar probes (triangles), for which no image
+pair is available. Overlays as in Figure~\ref{fig:sat}; the two-phase results are those of the 3-h corridor runs.
+At Betrawati the nested 3D result is shown in magenta. Imagery
+\copyright\ Planet Labs PBC and \copyright\ Vantor, CC BY-NC 4.0.}\label{fig:sat_corridor}
+\end{figure}
+
+The slower front below Syabrubesi has several possible causes: numerical resistance in the narrow gorge at 12\,m
+spacing (the reach runs show that the peak entering Syabrubesi increases by 25\% from 12 to 8\,m,
+Section~\ref{sec:resolution}), the carving, which lowers 41\% of the path by more than 0.5\,m and removes steps of up
+to 62\,m, the loss of volume to overbank storage and deposition, and the uncertain meaning of the telemetry loss. The
+terrain itself is not the cause: replacing the provisional interpolation south of 28$^\circ$N by the Copernicus N27
+data changes 1.5\% of the cells within 300\,m of the river, by 3\,m on average.
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figs/corridor.pdf}
+\caption{Corridor from the border to Devighat. (a) Hillshade of the terrain with the UNOSAT extent (red), the river path
+(blue), the domain of the reach runs (dashed) and the 3D windows (magenta). (b) Depth at the probes (60-s mean) in the
+viscoplastic run; triangles: arrival in the Newtonian run; shaded: observed loss of the Syabrubesi and Betrawati gauges;
+dotted: peak at Betrawati according to \cite{Geopera2026}. (c) Bed profile along the river path.}\label{fig:corridor}
+\end{figure}
+\begin{table}[t]\centering
+\caption{Corridor runs ($Q_p=90\,000$\,m$^3$/s, $\alpha_s=0.3$, base flow 500\,m$^3$/s): arrival (clock time, $t=0$ at
+08:42; rise of the 60-s mean depth by 3\,m) and maximum 60-s mean depth at the probes; $>$: still rising at the end of
+the run; --: no rise by 3\,m. The 90-min runs used the provisional terrain.}\label{tab:corridor}
+{\small\begin{tabular}{lllll}\toprule
+run & Syabrubesi & Betrawati & Trishuli Bazar & Devighat\\\midrule
+observed & 08:50--09:00 & 09:20--09:30$^a$, peak 10:30$^b$ & -- & 5850\,m$^3$/s, 16:00$^c$\\
+Newtonian, 12\,m, 90\,min & 08:54, 61\,m & 09:55, $>$21\,m & not reached & not reached\\
+viscoplastic, 12\,m, 90\,min & 08:54, 60\,m & 09:58, $>$18\,m & not reached & not reached\\
+Newtonian, 12\,m, 3\,h & 08:54, 50\,m & 09:54, $>$30\,m & 11:36, $>$6\,m & 10:36, 6\,m\\
+viscoplastic, 12\,m, 3\,h & 08:54, 51\,m & 09:57, 29\,m & --, 5\,m & 10:40, 6\,m\\
+Newtonian, 8\,m, 3\,h & 08:54, 48\,m & 09:48, 29\,m & 10:26, $>$14\,m & 10:29, $>$10\,m\\\bottomrule
+\end{tabular}}\\[2pt]
+{\footnotesize $^a$loss of the gauge telemetry; $^b$reconstructed peak \cite{Geopera2026}; $^c$discharge \cite{NDRRMA2026,YAE2026}.}
+\end{table}
+
+\section{Discussion}
+\paragraph{Comparison with a clear-water scenario.} A three-dimensional simulation of the same confluence
+\cite{LohnerAntil2026} prescribed clear water entering at 10\,m/s with a depth of about 40\,m and obtained surface
+speeds above 30--40\,m/s and an arrival at the western outlet after 125\,s. Our 3D FPM computations of this
+scenario in the 2\,km window (constant inflow of roughly $5\times10^4$\,m$^3$/s, Copernicus terrain) give surface
+speeds of 40--50\,m/s. Scored against the satellite extent, an early single-phase FPM-SWE run of the same scenario
+flooded 1.12\,km$^2$ against 0.70\,km$^2$ observed (CSI 0.42, $F=0.52$); part of the false alarms in that run were
+caused by isolated points, a defect corrected since (Section~\ref{sec:num}). With the observation-based inflow and
+the HMA terrain the two-phase model reaches CSI 0.73 in the same window.
+
+\paragraph{What the calibration says about the flow.} Travel time constrains the effective basal friction and the
+coupling, while the extent constrains the discharge. The resulting $\delta\approx2^\circ$ is far below the friction
+angles of dense debris flows and implies high pore pressures or a largely suspended solid phase --- a debris flood. In
+a single-phase model this behaviour can only be mimicked by low friction, whereas the two-phase model
+additionally predicts where the solids lag behind and deposit. A dynamic friction reduction with kinetic energy, as
+in r.avaflow \cite{Mergili2017}, and bed entrainment would allow the same set of parameters to describe both the
+source avalanche and the downstream flood.
+
+\paragraph{Role of the non-Newtonian fluid phase.} For the calibrated solid fraction of about 0.3 and flow depths of
+20--50\,m the yield stress of the slurry (about 40\,Pa) is two to three orders of magnitude below the driving stress,
+so the extent in the gorge is controlled by the Coulomb friction, the drag and the discharge
+(Section~\ref{sec:nn_event}); the event runs of this paper therefore use the Newtonian fluid phase. The rheology
+does, however, constrain the material: a slurry ten times stiffer than the Aspen Pit~1 mudflow, or a solid fraction of
+0.4--0.5 with a viscoplastic fluid, arrives too late at Syabrubesi, and a dense viscoplastic surge deposits upstream of
+the township instead of inundating it. The viscoplastic rheology thus matters where the flow becomes thin or where
+solids accumulate --- overbank areas, the recession limb and the deposits --- and for denser surges.
+On the 64\,km corridor the viscoplastic fluid phase delays the flood by 3--4\,min at Betrawati and Devighat and
+leaves the inundated area unchanged (Section~\ref{sec:corridor}).
+
+\paragraph{Limitations.} (i) Resolution: 12\,m (FPM-SWE) and 8\,m (3D) are coarse for a gorge 30--80\,m wide; the
+resolution study (Section~\ref{sec:resolution}) addresses this. (ii) The hydrograph shape at the border is assumed;
+only its peak is calibrated. (iii) Erosion, deposition and bulking are not modelled; the solid fraction is prescribed
+at the inflow. (iv) The UNOSAT extent maps mud and rock deposits, which may extend beyond the water line and include
+bank erosion; conversely, clouds and shadows may hide flooded areas. (v) The lake-at-rest test shows spurious
+velocities of about 0.1\,m/s at shorelines, caused by the kernel-summed depth near fronts. (vi) The 3D model treats the
+mixture as a single fluid without bed friction.
+
+%=====================================================================================================
+\section{Conclusions}
+A meshfree FPM framework consisting of a two-phase depth-averaged model with exact mass conservation per phase and
+a nested three-dimensional incompressible solver has been developed and applied to the 2026 Bhote Koshi debris
+flood. Restricting the least-squares regularisation to the second-order coefficients, a terrain-aware free-surface
+detection, virtual dry points at fronts and volume-conserving cloud management make the methods robust on real
+terrain. Calibrated with the observed travel time and validated against the satellite-derived inundation extent, the
+two-phase model indicates a fluidised debris flood with a solid fraction of about 0.3 and a peak of about
+$9\times10^4$\,m$^3$/s at the border, reproducing the observed extent with CSI 0.78 and the arrival at Syabrubesi
+within the observed window; arrival time and extent are converged for spacings of 12--6\,m, while the attenuated peak
+at Syabrubesi requires 8\,m or finer. The travel time excludes a dense or stiff viscoplastic flow. The nested 3D model
+captures run-up, superelevation and backflow that the depth-averaged model misses, but floods 40--65\% too wide,
+mainly because of the missing bed friction and grain stresses; at 6 and 4\,m it requires an acceleration-based time
+step. On the 64\,km corridor to Devighat the same parameters reproduce the arrival at Syabrubesi and a long flood
+wave that reaches Betrawati at 09:54 and is still rising there three hours after the collapse; the earlier loss of the
+Betrawati gauge is not reproduced, which motivates finer resolution of the gorge below Syabrubesi. The flood reaches
+Trishuli Bazar and Devighat at about 10:30 with rises of 3--6\,m. Future work will address entrainment and deposition, finer resolution and an
+uncertainty quantification of the calibrated parameters. The viscoplastic fluid phase, with yield stress and
+viscosity driven by the computed solid fraction, makes the same model applicable from debris floods to depositing
+debris flows; its calibration against deposit maps of the event is a natural next step.
+
+\section*{Data and code availability}
+Terrain: NASA HMA 8\,m DEM \cite{HMA_DEM} and Copernicus GLO-30 \cite{CopDEM}. Observed extent: UNOSAT FL20260826NPL
+\cite{UNOSAT2026} as compiled in \cite{FloodTrace2026}. Satellite images in Figures~\ref{fig:sat} and \ref{fig:sat_corridor}: \copyright\ Planet Labs PBC and
+\copyright\ Vantor, CC BY-NC 4.0. Code: \url{https://github.com/industrial-math/Bhote_Koshi_Flood_Nepal.git}.
+
+\subsection*{Acknowledgment}  This  work was supported by the German Research Foundation (DFG) under Grant No. KL 1105/34.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the authors used Claude (Anthropic), a generative AI assistant, to help develop
+and debug the simulation and post-processing code, to prepare the terrain data, run scripts and figures, and to
+draft and edit parts of the manuscript. After using this tool, the authors reviewed, tested and edited the code, the
+results and the text as needed, and take full responsibility for the content of the published article.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+\end{document}

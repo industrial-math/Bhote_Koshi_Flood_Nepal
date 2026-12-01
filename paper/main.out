@@ -1,0 +1,28 @@
+\BOOKMARK [1][-]{section.1}{Introduction}{}% 1
+\BOOKMARK [1][-]{section.2}{Mathematical models}{}% 2
+\BOOKMARK [2][-]{subsection.2.1}{Two-phase depth-averaged model}{section.2}% 3
+\BOOKMARK [2][-]{subsection.2.2}{Three-dimensional incompressible model}{section.2}% 4
+\BOOKMARK [1][-]{section.3}{Numerical method}{}% 5
+\BOOKMARK [2][-]{subsection.3.1}{FPM operators}{section.3}% 6
+\BOOKMARK [2][-]{subsection.3.2}{Three-dimensional projection scheme}{section.3}% 7
+\BOOKMARK [3][-]{subsubsection.3.2.1}{Terrain from a DEM}{subsection.3.2}% 8
+\BOOKMARK [3][-]{subsubsection.3.2.2}{Free surface}{subsection.3.2}% 9
+\BOOKMARK [3][-]{subsubsection.3.2.3}{Inflow, outflow and nesting}{subsection.3.2}% 10
+\BOOKMARK [2][-]{subsection.3.3}{Two-phase FPM-SWE}{section.3}% 11
+\BOOKMARK [1][-]{section.4}{Verification}{}% 12
+\BOOKMARK [2][-]{subsection.4.1}{Hydrostatic tank \(3D\)}{section.4}% 13
+\BOOKMARK [2][-]{subsection.4.2}{Frictionless dam break \(FPM-SWE\)}{section.4}% 14
+\BOOKMARK [2][-]{subsection.4.3}{Lake at rest}{section.4}% 15
+\BOOKMARK [2][-]{subsection.4.4}{Two-phase dam break on a slope}{section.4}% 16
+\BOOKMARK [2][-]{subsection.4.5}{Newtonian versus viscoplastic fluid phase}{section.4}% 17
+\BOOKMARK [1][-]{section.5}{The 26 August 2026 Bhote Koshi debris flood}{}% 18
+\BOOKMARK [2][-]{subsection.5.1}{Event and observations}{section.5}% 19
+\BOOKMARK [2][-]{subsection.5.2}{Terrain and set-up}{section.5}% 20
+\BOOKMARK [2][-]{subsection.5.3}{Calibration with the travel time}{section.5}% 21
+\BOOKMARK [2][-]{subsection.5.4}{Validation with the satellite-derived extent}{section.5}% 22
+\BOOKMARK [2][-]{subsection.5.5}{Nested 3D simulation at Syabrubesi}{section.5}% 23
+\BOOKMARK [2][-]{subsection.5.6}{Sensitivity to the fluid rheology and the solid fraction}{section.5}% 24
+\BOOKMARK [2][-]{subsection.5.7}{Resolution study}{section.5}% 25
+\BOOKMARK [2][-]{subsection.5.8}{Propagation to Betrawati, Trishuli Bazar and Devighat}{section.5}% 26
+\BOOKMARK [1][-]{section.6}{Discussion}{}% 27
+\BOOKMARK [1][-]{section.7}{Conclusions}{}% 28

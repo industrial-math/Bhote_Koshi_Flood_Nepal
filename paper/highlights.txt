@@ -1,0 +1,5 @@
+Meshfree two-phase shallow-water model with exact mass conservation per phase
+Viscoplastic fluid phase with yield stress driven by the computed solid fraction
+Nested 3D incompressible Finite Pointset Method on real terrain
+Validation against satellite flood extent and gauge timing of the 2026 Nepal flood
+Observations exclude a dense viscoplastic flow and indicate a fluidised debris flood
